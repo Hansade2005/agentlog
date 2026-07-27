@@ -233,6 +233,25 @@ body {
 .empty-state p { font-size: 15px; margin-bottom: 8px; }
 .empty-state code { font-family: var(--mono); color: var(--accent); font-size: 13px; }
 
+/* ── Agent Filter ───────────────────────────────── */
+.agent-filter {
+  margin-left: auto; display: flex; align-items: center; gap: 8px;
+}
+.agent-filter label {
+  font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px;
+}
+.agent-filter select {
+  font-family: var(--font); font-size: 13px; font-weight: 500;
+  padding: 5px 28px 5px 10px; border-radius: var(--radius-xs);
+  background: var(--bg-surface); border: 1px solid var(--border); color: var(--text);
+  cursor: pointer; outline: none; transition: border-color 0.2s;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23a1a1aa' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center;
+}
+.agent-filter select:hover { border-color: var(--border-bright); }
+.agent-filter select:focus { border-color: var(--accent); }
+
 /* ── Views ──────────────────────────────────────── */
 .view { display: none; }
 .view.active { display: block; animation: fadeIn 0.25s ease-out; }
@@ -267,7 +286,7 @@ body {
   <!-- Sessions View -->
   <div class="view active" id="v-sessions">
     <div class="panel animate-in">
-      <div class="panel-head"><h3>Session History</h3></div>
+      <div class="panel-head"><h3>Session History</h3><div class="agent-filter"><label for="agent-select">Agent</label><select id="agent-select" onchange="onAgentFilter()"><option value="">All Agents</option></select></div></div>
       <table class="s-table">
         <thead><tr><th style="width:24px"></th><th>Session</th><th>Agent</th><th>When</th><th>Duration</th><th>Files</th><th>Tags</th></tr></thead>
         <tbody id="s-body"></tbody>
@@ -304,6 +323,7 @@ body {
 
 <script>
 let curView='sessions';
+let selectedAgent='';
 const esc=(s)=>{const d=document.createElement('div');d.textContent=s;return d.innerHTML};
 const ago=(ts)=>{const s=Math.floor((Date.now()-ts)/1000);if(s<10)return'just now';if(s<60)return s+'s ago';const m=Math.floor(s/60);if(m<60)return m+'m ago';const h=Math.floor(m/60);if(h<24)return h+'h ago';return Math.floor(h/24)+'d ago'};
 const dur=(ms)=>{if(!ms||ms<0)return'ongoing';const s=Math.floor(ms/1000);if(s<60)return s+'s';const m=Math.floor(s/60);if(m<60)return m+'m '+s%60+'s';return Math.floor(m/60)+'h '+m%60+'m'};
@@ -333,8 +353,28 @@ async function loadMetrics(){
   else{b.textContent='idle';b.className='topbar-badge';}
 }
 
+async function loadAgentFilter(){
+  try{
+    const stats=await fetch('/api/stats').then(r=>r.json());
+    const sel=document.getElementById('agent-select');
+    const prev=sel.value;
+    const opts='<option value="">All Agents</option>'+((stats.agents||[]).map(a=>'<option value="'+esc(a.agent)+'">'+esc(a.agent)+' ('+a.count+')</option>').join(''));
+    sel.innerHTML=opts;
+    sel.value=prev;
+    if(selectedAgent!==sel.value){
+      selectedAgent=sel.value;
+      loadSessions();
+    }
+  }catch(e){}
+}
+function onAgentFilter(){
+  selectedAgent=document.getElementById('agent-select').value;
+  loadSessions();
+}
 async function loadSessions(){
-  const data=await fetch('/api/sessions?limit=50').then(r=>r.json());
+  let url='/api/sessions?limit=50';
+  if(selectedAgent)url+='&agent='+encodeURIComponent(selectedAgent);
+  const data=await fetch(url).then(r=>r.json());
   const tb=document.getElementById('s-body');
   if(!data.length){tb.innerHTML='<tr><td colspan="7"><div class="empty-state"><p>No sessions recorded yet</p><code>agentlog run cursor</code></div></td></tr>';return;}
   tb.innerHTML=data.map(s=>{
@@ -427,7 +467,7 @@ function startSSE(){
   };
 }
 
-loadMetrics();loadSessions();startSSE();setInterval(loadMetrics,8000);
+loadMetrics();loadAgentFilter();loadSessions();startSSE();setInterval(loadMetrics,8000);setInterval(loadAgentFilter,10000);
 </script>
 </body>
 </html>`;
