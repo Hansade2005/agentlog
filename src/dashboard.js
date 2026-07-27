@@ -361,6 +361,10 @@ async function loadAgentFilter(){
     const opts='<option value="">All Agents</option>'+((stats.agents||[]).map(a=>'<option value="'+esc(a.agent)+'">'+esc(a.agent)+' ('+a.count+')</option>').join(''));
     sel.innerHTML=opts;
     sel.value=prev;
+    if(selectedAgent!==sel.value){
+      selectedAgent=sel.value;
+      loadSessions();
+    }
   }catch(e){}
 }
 function onAgentFilter(){
